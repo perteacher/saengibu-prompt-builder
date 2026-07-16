@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>생기부 프롬프트 빌더</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#FAF6EC;
+    --paper-line:#E4DBC6;
+    --ink:#1B2A4A;
+    --ink-soft:#4A5578;
+    --indigo:#2C3E70;
+    --stamp:#B23A2E;
+    --stamp-dark:#8E2C22;
+    --card:#FFFDF7;
+    --shadow: 0 1px 0 rgba(27,42,74,0.06);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      repeating-linear-gradient(to bottom, transparent 0, transparent 27px, var(--paper-line) 27px, var(--paper-line) 28px),
+      var(--paper);
+    color:var(--ink);
+    font-family:'Noto Sans KR', sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:920px;margin:0 auto;padding:48px 24px 96px;}
+
+  header{margin-bottom:36px;border-bottom:2px solid var(--ink);padding-bottom:20px;}
+  .eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    letter-spacing:.14em;
+    color:var(--stamp);
+    text-transform:uppercase;
+    margin-bottom:8px;
+  }
+  h1{
+    font-family:'Noto Serif KR', serif;
+    font-weight:700;
+    font-size:clamp(28px,4vw,38px);
+    margin:0 0 10px;
+    letter-spacing:-.01em;
+  }
+  header p{
+    margin:0;
+    color:var(--ink-soft);
+    font-size:15px;
+    line-height:1.7;
+    max-width:60ch;
+  }
+
+  /* tabs styled like index-card folder tabs */
+  .tabs{
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+    margin-bottom:0;
+  }
+  .tab{
+    font-family:'Noto Serif KR', serif;
+    font-weight:500;
+    font-size:14px;
+    background:#EFE7D2;
+    color:var(--ink-soft);
+    border:1px solid var(--paper-line);
+    border-bottom:none;
+    padding:10px 16px 12px;
+    border-radius:8px 8px 0 0;
+    cursor:pointer;
+    position:relative;
+    top:1px;
+    transition:background .15s, color .15s;
+  }
+  .tab:hover{background:#F5EEDB;color:var(--ink);}
+  .tab.active{
+    background:var(--card);
+    color:var(--ink);
+    border-color:var(--ink);
+    font-weight:700;
+  }
+
+  .panel-frame{
+    background:var(--card);
+    border:1px solid var(--ink);
+    border-radius:0 8px 8px 8px;
+    padding:32px;
+    box-shadow: 0 2px 14px rgba(27,42,74,0.06);
+  }
+
+  .panel{display:none;}
+  .panel.active{display:block;animation:fade .2s ease;}
+  @keyframes fade{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}
+
+  .subtype-row{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    margin-bottom:24px;
+  }
+  .pill{
+    font-family:'Noto Sans KR', sans-serif;
+    font-size:13px;
+    font-weight:500;
+    padding:8px 14px;
+    border-radius:999px;
+    border:1px solid var(--paper-line);
+    background:var(--paper);
+    color:var(--ink-soft);
+    cursor:pointer;
+    transition:.15s;
+  }
+  .pill:hover{border-color:var(--ink-soft);}
+  .pill.active{
+    background:var(--indigo);
+    border-color:var(--indigo);
+    color:#fff;
+  }
+
+  .field{margin-bottom:18px;}
+  .field label{
+    display:block;
+    font-size:13px;
+    font-weight:700;
+    color:var(--ink);
+    margin-bottom:6px;
+  }
+  .field .hint{
+    font-size:12px;
+    color:var(--ink-soft);
+    font-weight:400;
+    margin-left:6px;
+  }
+  .field textarea, .field input[type=text]{
+    width:100%;
+    font-family:'Noto Sans KR', sans-serif;
+    font-size:14px;
+    line-height:1.6;
+    padding:10px 12px;
+    border:1px solid var(--paper-line);
+    border-radius:6px;
+    background:#fff;
+    color:var(--ink);
+    resize:vertical;
+  }
+  .field textarea:focus, .field input:focus{
+    outline:2px solid var(--indigo);
+    outline-offset:1px;
+    border-color:var(--indigo);
+  }
+  .field textarea{min-height:56px;}
+
+  .generate-row{
+    display:flex;
+    align-items:center;
+    gap:16px;
+    margin-top:28px;
+  }
+  .stamp-btn{
+    font-family:'Noto Serif KR', serif;
+    font-weight:700;
+    font-size:15px;
+    letter-spacing:.02em;
+    color:#fff;
+    background:var(--stamp);
+    border:none;
+    border-radius:6px;
+    padding:13px 26px;
+    cursor:pointer;
+    transition:transform .08s, background .15s;
+  }
+  .stamp-btn:hover{background:var(--stamp-dark);}
+  .stamp-btn:active{transform:scale(.97);}
+  .stamp-btn:focus-visible{outline:2px solid var(--ink);outline-offset:3px;}
+
+  .gen-note{font-size:12.5px;color:var(--ink-soft);}
+
+  /* output */
+  .output-wrap{
+    margin-top:28px;
+    position:relative;
+  }
+  .output-card{
+    background:#fff;
+    border:1px solid var(--paper-line);
+    border-radius:6px;
+    padding:22px 22px 18px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:13px;
+    line-height:1.75;
+    color:var(--ink);
+    white-space:pre-wrap;
+    word-break:keep-all;
+    min-height:64px;
+    box-shadow:var(--shadow);
+  }
+  .output-card:empty::before{
+    content:"위 항목을 채우고 '프롬프트 생성'을 누르면 여기에 결과가 나타나요.";
+    font-family:'Noto Sans KR', sans-serif;
+    color:#B8B2A0;
+    font-style:normal;
+  }
+  .output-actions{
+    display:flex;
+    justify-content:flex-end;
+    gap:10px;
+    margin-top:10px;
+  }
+  .copy-btn{
+    font-family:'Noto Sans KR', sans-serif;
+    font-size:13px;
+    font-weight:700;
+    color:var(--indigo);
+    background:transparent;
+    border:1px solid var(--indigo);
+    border-radius:6px;
+    padding:8px 16px;
+    cursor:pointer;
+  }
+  .copy-btn:hover{background:var(--indigo);color:#fff;}
+  .copy-btn.copied{background:var(--stamp);border-color:var(--stamp);color:#fff;}
+
+  .stamp-mark{
+    position:absolute;
+    top:-14px;
+    right:8px;
+    width:76px;
+    height:76px;
+    border:3px solid var(--stamp);
+    border-radius:50%;
+    color:var(--stamp);
+    font-family:'Noto Serif KR', serif;
+    font-weight:700;
+    font-size:12px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    transform:rotate(-14deg) scale(0);
+    opacity:0;
+    pointer-events:none;
+    mix-blend-mode:multiply;
+  }
+  .stamp-mark.show{
+    animation: stampIn .35s cubic-bezier(.2,1.4,.4,1) forwards;
+  }
+  @keyframes stampIn{
+    0%{transform:rotate(-14deg) scale(2.4);opacity:0;}
+    60%{opacity:.9;}
+    100%{transform:rotate(-14deg) scale(1);opacity:.85;}
+  }
+
+  footer{
+    margin-top:44px;
+    padding-top:18px;
+    border-top:1px solid var(--paper-line);
+    font-size:12.5px;
+    color:var(--ink-soft);
+    line-height:1.7;
+  }
+
+  @media (max-width:600px){
+    .panel-frame{padding:22px 18px;}
+    .tab{font-size:13px;padding:9px 12px 11px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">생기부 · 프롬프트 빌더</div>
+    <h1>생기부 프롬프트 빌더</h1>
+    <p>영역을 고르고 관찰한 내용을 채우면, Claude에 바로 붙여넣을 수 있는 프롬프트를 만들어드려요. API 키는 필요 없어요 — 여기서 프롬프트만 만들고, 복사해서 <a href="https://claude.ai" target="_blank" style="color:var(--indigo)">claude.ai</a>에 붙여넣으시면 됩니다.</p>
+  </header>
+
+  <div class="tabs" id="tabs"></div>
+  <div class="panel-frame">
+    <div id="panels"></div>
+  </div>
+
+  <footer>
+    생성된 문장은 반드시 담임·교과 교사가 직접 검토·수정한 뒤 사용하세요. 학생 실명이나 특정 가능한 개인정보는 입력하지 않는 걸 권장합니다.<br>
+    perteacher · 생각합시다
+  </footer>
+</div>
+
+<script>
+const CATS = [
+  {
+    id:"setuk",
+    label:"세특",
+    subtypes:[
+      {
+        id:"observe", label:"관찰",
+        fields:[
+          {k:"subject", label:"교과/단원", ph:"수업한 교과목과 단원을 적어주세요"},
+          {k:"activity", label:"관찰 활동", ph:"학생이 어떤 활동을 하고 있었는지 적어주세요"},
+          {k:"fact", label:"실제 관찰한 구체적 행동", ph:"학생이 실제로 보인 구체적인 행동이나 반응을 적어주세요"}
+        ],
+        build:(f)=>`${f.subject} 수업에서 ${f.activity} 활동을 하는 학생입니다. 이 학생이 실제로 보인 행동은 다음과 같습니다: ${f.fact}.\n\n이 내용으로 세특 문장을 만들어줘. 단순 관찰 사실 나열은 피하고, 학생이 보인 사고 과정이나 궁금증이 드러나게 써줘. 2022개정 교육과정 신용어를 정확히 써줘. '적극적으로', '열심히' 같은 막연한 수식어는 쓰지 말아줘.`
+      },
+      {
+        id:"inquiry", label:"탐구",
+        fields:[
+          {k:"topic", label:"탐구 주제", ph:"탐구한 주제를 적어주세요"},
+          {k:"hypo", label:"가설 · 조작변인", ph:"세운 가설이나 조작변인을 적어주세요"},
+          {k:"result", label:"결과 (예상과 일치/불일치 포함)", ph:"실제로 나온 결과를 적어주세요 (예상과 같았는지 달랐는지도 함께)"},
+          {k:"reaction", label:"이후 학생의 반응", ph:"결과를 본 뒤 학생이 보인 반응이나 다음 행동을 적어주세요"}
+        ],
+        build:(f)=>`'${f.topic}'을 주제로 자유탐구를 수행한 학생입니다. 가설/조작변인은 ${f.hypo}이었고, 결과는 ${f.result}였습니다. 이후 학생은 ${f.reaction}는 모습을 보였습니다.\n\n이걸 800바이트 이내 세특 문장으로 정리해줘. 탐구 과정에서의 사고 흐름이 드러나되, 결과를 과장하지 말아줘.`
+      },
+      {
+        id:"present", label:"발표",
+        fields:[
+          {k:"topic", label:"발표 주제", ph:"발표한 주제를 적어주세요"},
+          {k:"method", label:"발표 방식", ph:"어떤 방식으로 설명했는지 적어주세요"},
+          {k:"qna", label:"질의응답에서 있었던 실제 질문·답변", ph:"질의응답에서 실제 오간 질문과 답변을 적어주세요"}
+        ],
+        build:(f)=>`'${f.topic}'에 대해 발표한 학생입니다. 발표 방식은 ${f.method}이었고, 질의응답에서 ${f.qna}가 있었습니다.\n\n이 내용으로 세특 문장을 만들어줘. 발표 능력 자체보다 개념 이해도가 드러나게 써줘.`
+      },
+      {
+        id:"group", label:"조별활동",
+        fields:[
+          {k:"activity", label:"조별활동 내용", ph:"조별활동에서 무엇을 만들거나 했는지 적어주세요"},
+          {k:"role", label:"이 학생이 맡은 역할", ph:"이 학생이 맡았던 역할을 적어주세요"},
+          {k:"situation", label:"실제 있었던 구체적 상황", ph:"활동 중 실제로 있었던 구체적인 상황을 적어주세요"}
+        ],
+        build:(f)=>`${f.activity} 조별활동에서 이 학생이 맡은 역할은 ${f.role}이었습니다. 활동 중 있었던 상황: ${f.situation}.\n\n세특 문장으로 만들어줘. '협력적', '적극적' 같은 상투적 표현 대신 구체적 기여가 드러나게 써줘.`
+      }
+    ]
+  },
+  {
+    id:"haengteuk",
+    label:"행동특성·종합의견",
+    subtypes:[
+      {
+        id:"growth", label:"성장 서사형",
+        fields:[
+          {k:"before", label:"학기초 모습", ph:"학기초에 보였던 모습을 적어주세요"},
+          {k:"trigger", label:"계기가 된 상황", ph:"변화의 계기가 된 상황을 적어주세요"},
+          {k:"after", label:"학기말 모습", ph:"학기말에 달라진 모습을 적어주세요"}
+        ],
+        build:(f)=>`1년간 담임으로 관찰한 학생입니다. 학기초에는 ${f.before}였고, ${f.trigger}를 거치면서 ${f.after}로 달라졌습니다.\n\n이 변화를 행동특성 및 종합의견 문장으로 정리해줘. 장점을 나열하지 말고, 시간 순서에 따른 성장 흐름이 드러나게 써줘. 학생 이름은 빼고 써줘.`
+      },
+      {
+        id:"consistent", label:"꾸준함형",
+        fields:[
+          {k:"scene1", label:"반복 관찰된 장면 1", ph:"반복적으로 관찰된 장면을 적어주세요"},
+          {k:"scene2", label:"반복 관찰된 장면 2", ph:"반복적으로 관찰된 다른 장면을 적어주세요"},
+          {k:"scene3", label:"반복 관찰된 장면 3 (선택)", ph:"추가로 있다면 적어주세요 (선택)"}
+        ],
+        build:(f)=>`1년간 이 학생에게서 반복적으로 관찰된 모습은 다음과 같습니다: ${f.scene1}, ${f.scene2}${f.scene3?", "+f.scene3:""}.\n\n이걸 하나의 일관된 태도로 묶어서 행동특성 및 종합의견 문장을 만들어줘. '항상', '늘' 같은 막연한 표현 대신 반복성이 구체적 사례로 드러나게 써줘.`
+      },
+      {
+        id:"conflict", label:"갈등·관계 조정형",
+        fields:[
+          {k:"situation", label:"또래 관계에서 있었던 상황", ph:"또래 관계에서 있었던 상황을 적어주세요"},
+          {k:"action", label:"학생이 실제로 취한 행동", ph:"그 상황에서 학생이 실제로 취한 행동을 적어주세요"}
+        ],
+        build:(f)=>`${f.situation}이 있었고, 이 학생이 ${f.action}를 통해 상황을 풀어간 사례입니다.\n\n이걸 세특이 아닌 행동특성 및 종합의견 문장으로 정리해줘. 갈등 자체를 부각하기보다, 이를 통해 드러난 관계적 성숙도에 초점을 맞춰줘. 상대 학생이 특정되지 않게 써줘.`
+      }
+    ]
+  },
+  {
+    id:"jayul",
+    label:"자율활동",
+    subtypes:[
+      {
+        id:"event", label:"행사 참여",
+        fields:[
+          {k:"event", label:"행사명", ph:"참여한 행사명을 적어주세요"},
+          {k:"stage", label:"담당 단계", ph:"이 학생이 맡았던 단계나 역할을 적어주세요"},
+          {k:"situation", label:"그 단계에서 있었던 구체적 상황", ph:"그 단계에서 실제로 있었던 구체적인 상황을 적어주세요"}
+        ],
+        build:(f)=>`${f.event} 준비 과정에서 이 학생은 ${f.stage}를 맡았고, ${f.situation}이 있었습니다.\n\n이걸 자율활동 특기사항 문장으로 정리해줘. '적극적으로', '열심히' 같은 상투적 표현 대신, 이 학생이 그 단계에서 내린 구체적 판단이나 조치가 드러나게 써줘.`
+      },
+      {
+        id:"officer", label:"임원 활동",
+        fields:[
+          {k:"role", label:"임원 직책", ph:"맡았던 임원 직책을 적어주세요"},
+          {k:"situation", label:"재임 중 있었던 의사결정 상황", ph:"재임 중 있었던 의사결정 상황을 적어주세요"},
+          {k:"action", label:"학생이 실제로 취한 행동", ph:"학생이 실제로 취한 행동을 적어주세요"}
+        ],
+        build:(f)=>`학급 ${f.role}을 맡은 학생입니다. 재임 기간 중 ${f.situation}이 있었고, 이 학생은 ${f.action}를 했습니다.\n\n이걸 자율활동 특기사항 문장으로 만들어줘. 직책 자체보다 이 판단 과정이 드러나게 써줘.`
+      }
+    ]
+  },
+  {
+    id:"dongari",
+    label:"동아리활동",
+    subtypes:[
+      {
+        id:"skill", label:"기술 습득형",
+        fields:[
+          {k:"tool", label:"장비/기술", ph:"다룬 장비나 기술을 적어주세요"},
+          {k:"story", label:"이해하게 된 원리나 시행착오", ph:"이해하게 된 원리나 겪었던 시행착오를 적어주세요"}
+        ],
+        build:(f)=>`동아리에서 ${f.tool}을 다루는 학생입니다. ${f.story}가 있었습니다.\n\n이걸 동아리활동 특기사항 문장으로 만들어줘. 장비명 나열보다 원리 이해와 시행착오 극복 과정이 드러나게 써줘.`
+      },
+      {
+        id:"live", label:"현장 대응형",
+        fields:[
+          {k:"event", label:"행사/상황", ph:"진행 중이던 행사나 상황을 적어주세요"},
+          {k:"trouble", label:"발생한 돌발 상황", ph:"발생한 돌발 상황을 적어주세요"},
+          {k:"action", label:"학생이 취한 대응", ph:"학생이 취한 대응을 적어주세요"}
+        ],
+        build:(f)=>`${f.event} 중 ${f.trouble}이 발생했고, 이 학생은 ${f.action}를 했습니다.\n\n이걸 동아리활동 특기사항 문장으로 정리해줘. 문제 상황 자체보다 판단과 대응 속도가 드러나게 써줘.`
+      },
+      {
+        id:"plan", label:"기획형",
+        fields:[
+          {k:"content", label:"기획한 콘텐츠", ph:"기획한 콘텐츠를 적어주세요"},
+          {k:"intent", label:"기획 의도", ph:"기획 의도를 적어주세요"},
+          {k:"result", label:"실제 반응/결과", ph:"실제 반응이나 결과를 적어주세요"}
+        ],
+        build:(f)=>`이 학생이 기획한 동아리 콘텐츠는 ${f.content}이고, 기획 의도는 ${f.intent}였습니다. 실제로 ${f.result}가 있었습니다.\n\n동아리활동 특기사항 문장으로 만들어줘.`
+      },
+      {
+        id:"collab", label:"협업형",
+        fields:[
+          {k:"project", label:"준비한 활동", ph:"준비한 활동을 적어주세요"},
+          {k:"role", label:"담당 역할", ph:"담당했던 역할을 적어주세요"},
+          {k:"situation", label:"다른 역할과의 조율 상황", ph:"다른 역할과 조율했던 상황을 적어주세요"}
+        ],
+        build:(f)=>`${f.project}를 준비하며 이 학생은 ${f.role}을 맡아 ${f.situation}를 겪었습니다.\n\n이걸 동아리활동 특기사항 문장으로 만들어줘.`
+      }
+    ]
+  },
+  {
+    id:"jinro",
+    label:"진로활동",
+    subtypes:[
+      {
+        id:"test", label:"진로 검사",
+        fields:[
+          {k:"result", label:"검사 유형과 결과", ph:"검사 유형과 결과를 적어주세요"},
+          {k:"reaction", label:"학생이 보인 반응", ph:"그 결과에 대해 학생이 실제로 보인 반응을 적어주세요"}
+        ],
+        build:(f)=>`진로 검사 결과 ${f.result}가 나온 학생입니다. 이 결과에 대해 학생이 실제로 보인 반응은 ${f.reaction}이었습니다.\n\n이걸 진로활동 특기사항 문장으로 만들어줘. 검사 결과 자체보다 학생의 해석과 이후 행동이 드러나게 써줘.`
+      },
+      {
+        id:"present", label:"진로 발표",
+        fields:[
+          {k:"career", label:"희망 진로/직업", ph:"학생의 희망 진로나 직업을 적어주세요"},
+          {k:"finding", label:"조사 중 발견한 새로운 점", ph:"조사 중 새롭게 발견한 점을 적어주세요"}
+        ],
+        build:(f)=>`${f.career}을 주제로 진로 발표를 준비한 학생입니다. 조사 과정에서 ${f.finding}를 발견했습니다.\n\n이걸 진로활동 특기사항 문장으로 정리해줘. 특정 대학명·자격시험명은 넣지 말아줘.`
+      },
+      {
+        id:"experience", label:"직업 체험",
+        fields:[
+          {k:"job", label:"체험한 직업", ph:"체험한 직업을 적어주세요"},
+          {k:"expect", label:"체험 전 예상했던 모습", ph:"체험 전 예상했던 모습을 적어주세요"},
+          {k:"reality", label:"실제 현장에서 발견한 차이", ph:"실제 현장에서 발견한 차이를 적어주세요"}
+        ],
+        build:(f)=>`${f.job}에 참여한 학생입니다. 체험 전 예상했던 모습은 ${f.expect}였는데, 실제로는 ${f.reality}가 있었습니다.\n\n이걸 진로활동 특기사항 문장으로 만들어줘. 체험 사실보다 이 간극에서 얻은 깨달음이 드러나게 써줘.`
+      }
+    ]
+  },
+  {
+    id:"check",
+    label:"최종 검수",
+    subtypes:[
+      {
+        id:"banned", label:"금칙어 점검",
+        fields:[
+          {k:"text", label:"점검할 문장", ph:"완성된 생기부 문장을 붙여넣어 주세요"}
+        ],
+        build:(f)=>`다음은 생기부에 기재하려는 문장입니다: ${f.text}\n\n이 문장에서 기재 불가 표현(인증시험명, 교외 수상실적, 특정 기관명, 부모 관련 정보 등)이 있는지 점검해줘. 있다면 어떤 부분이 문제인지 짚어주고, 그 의미를 살리면서 대체할 수 있는 표현을 제안해줘.`
+      },
+      {
+        id:"compress", label:"바이트 수 압축",
+        fields:[
+          {k:"text", label:"압축할 문장", ph:"글자수 초과가 걱정되는 문장을 붙여넣어 주세요"}
+        ],
+        build:(f)=>`다음 문장을 의미를 최대한 유지하면서 더 간결하게 줄여줘: ${f.text}\n\n특히 중복되는 수식어나 불필요한 접속 표현을 먼저 정리해줘. (정확한 바이트 수는 NEIS에서 직접 다시 확인할게)`
+      },
+      {
+        id:"evidence", label:"근거 부족 점검",
+        fields:[
+          {k:"text", label:"점검할 문장", ph:"완성된 생기부 문장을 붙여넣어 주세요"}
+        ],
+        build:(f)=>`다음 문장에서 구체적 근거 없이 특성만 서술된 부분이 있는지 점검해줘: ${f.text}\n\n있다면 어떤 부분이 근거 부족인지 짚어주고, 어떤 정보를 추가하면 좋을지 질문 형태로 알려줘(내가 직접 답을 채울 수 있게).`
+      }
+    ]
+  }
+];
+
+let activeCat = CATS[0].id;
+let activeSub = {};
+CATS.forEach(c=>activeSub[c.id]=c.subtypes[0].id);
+
+const tabsEl = document.getElementById('tabs');
+const panelsEl = document.getElementById('panels');
+
+function renderTabs(){
+  tabsEl.innerHTML = '';
+  CATS.forEach(c=>{
+    const b = document.createElement('button');
+    b.className = 'tab' + (c.id===activeCat ? ' active':'');
+    b.textContent = c.label;
+    b.onclick = ()=>{ activeCat = c.id; renderTabs(); renderPanels(); };
+    tabsEl.appendChild(b);
+  });
+}
+
+function renderPanels(){
+  panelsEl.innerHTML = '';
+  CATS.forEach(cat=>{
+    const panel = document.createElement('div');
+    panel.className = 'panel' + (cat.id===activeCat ? ' active':'');
+
+    const subRow = document.createElement('div');
+    subRow.className = 'subtype-row';
+    cat.subtypes.forEach(st=>{
+      const p = document.createElement('button');
+      p.className = 'pill' + (activeSub[cat.id]===st.id ? ' active':'');
+      p.textContent = st.label;
+      p.onclick = ()=>{ activeSub[cat.id]=st.id; renderPanels(); };
+      subRow.appendChild(p);
+    });
+    panel.appendChild(subRow);
+
+    const sub = cat.subtypes.find(s=>s.id===activeSub[cat.id]);
+    const formId = `form-${cat.id}`;
+    const form = document.createElement('div');
+    form.id = formId;
+
+    sub.fields.forEach(fld=>{
+      const wrap = document.createElement('div');
+      wrap.className = 'field';
+      const label = document.createElement('label');
+      label.textContent = fld.label;
+      wrap.appendChild(label);
+      const ta = document.createElement('textarea');
+      ta.dataset.key = fld.k;
+      ta.placeholder = fld.ph;
+      ta.rows = 2;
+      wrap.appendChild(ta);
+      form.appendChild(wrap);
+    });
+    panel.appendChild(form);
+
+    const genRow = document.createElement('div');
+    genRow.className = 'generate-row';
+    const btn = document.createElement('button');
+    btn.className = 'stamp-btn';
+    btn.textContent = '프롬프트 생성';
+    genRow.appendChild(btn);
+    const note = document.createElement('span');
+    note.className = 'gen-note';
+    note.textContent = '생성 후 아래에서 복사하세요';
+    genRow.appendChild(note);
+    panel.appendChild(genRow);
+
+    const outWrap = document.createElement('div');
+    outWrap.className = 'output-wrap';
+    const stampMark = document.createElement('div');
+    stampMark.className = 'stamp-mark';
+    stampMark.textContent = '생성완료';
+    outWrap.appendChild(stampMark);
+    const out = document.createElement('div');
+    out.className = 'output-card';
+    outWrap.appendChild(out);
+    const actions = document.createElement('div');
+    actions.className = 'output-actions';
+    const copyBtn = document.createElement('button');
+    copyBtn.className = 'copy-btn';
+    copyBtn.textContent = '복사하기';
+    copyBtn.onclick = ()=>{
+      if(!out.textContent) return;
+      navigator.clipboard.writeText(out.textContent).then(()=>{
+        copyBtn.textContent = '복사됨 ✓';
+        copyBtn.classList.add('copied');
+        setTimeout(()=>{ copyBtn.textContent='복사하기'; copyBtn.classList.remove('copied'); }, 1600);
+      });
+    };
+    actions.appendChild(copyBtn);
+    outWrap.appendChild(actions);
+    panel.appendChild(outWrap);
+
+    btn.onclick = ()=>{
+      const data = {};
+      let hasContent = false;
+      form.querySelectorAll('textarea').forEach(t=>{
+        const v = t.value.trim();
+        data[t.dataset.key] = v || `(미입력: ${t.placeholder})`;
+        if(v) hasContent = true;
+      });
+      if(!hasContent){
+        out.textContent = '적어도 한 항목은 입력한 뒤 다시 눌러주세요.';
+        return;
+      }
+      out.textContent = sub.build(data);
+      stampMark.classList.remove('show');
+      void stampMark.offsetWidth;
+      stampMark.classList.add('show');
+    };
+
+    panelsEl.appendChild(panel);
+  });
+}
+
+renderTabs();
+renderPanels();
+</script>
+</body>
+</html>
